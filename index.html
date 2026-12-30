@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Smov Planner — Ежедневник &amp; Игры</title>
+  <!-- Подключение Telegram WebApp SDK -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Шрифт Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            bgDeep: '#071612',
+            card: '#102a22',
+            cardHover: '#14352b',
+            mint: '#a7f3d0',
+            emeraldAcc: '#34d399',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    html, body {
+      background-color: #071612;
+      color: #ecfdf5;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Тонкий фоновый градиент в стиле тёмного изумруда */
+    body {
+      background:
+        radial-gradient(circle at 18% 8%, rgba(52, 211, 153, 0.14) 0%, transparent 40%),
+        radial-gradient(circle at 85% 22%, rgba(167, 243, 208, 0.09) 0%, transparent 38%),
+        radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.10) 0%, transparent 45%),
+        #071612;
+    }
+
+    .glass-card {
+      background: linear-gradient(180deg, rgba(16, 42, 34, 0.88) 0%, rgba(11, 30, 24, 0.92) 100%);
+      border: 1px solid rgba(167, 243, 208, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .sub-card {
+      background: rgba(7, 22, 18, 0.55);
+      border: 1px solid rgba(167, 243, 208, 0.10);
+    }
+
+    .btn-mint {
+      background: linear-gradient(180deg, #bbf7d0 0%, #a7f3d0 100%);
+      color: #062119;
+      box-shadow: 0 6px 20px rgba(52, 211, 153, 0.25);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-mint:active {
+      transform: scale(0.98);
+      filter: brightness(0.95);
+    }
+
+    .nav-bar {
+      background: rgba(7, 22, 18, 0.86);
+      border: 1px solid rgba(167, 243, 208, 0.14);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+    }
+
+    .nav-item.active {
+      background: rgba(52, 211, 153, 0.16);
+      color: #a7f3d0;
+      border: 1px solid rgba(167, 243, 208, 0.22);
+    }
+
+    /* Плавное появление вкладок */
+    .tab-panel {
+      display: none;
+      animation: fadeSlide 0.24s ease-out;
+    }
+
+    .tab-panel.active {
+      display: block;
+    }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Анимация пульсации индикатора */
+    @keyframes softPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.92); }
+    }
+    .pulse-dot {
+      animation: softPulse 2.2s infinite ease-in-out;
+    }
+
+    /* Скрытие скроллбара для чистой мобильной эстетики */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="flex justify-center min-h-screen">
+
+  <!-- Основной мобильный контейнер (max-width: 440px, по центру на ПК) -->
+  <div class="w-full max-w-[440px] min-h-screen flex flex-col relative pb-28 px-4 pt-4">
+
+    <!-- Верхний заголовок -->
+    <header class="flex items-center justify-between mb-4">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-2xl bg-emerald-400/15 border border-mint/25 flex items-center justify-center text-mint">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3c-1.5 4.5-6 6.5-6 11a6 6 0 1 0 12 0c0-4.5-4.5-6.5-6-11z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white leading-tight">Smov Planner</h1>
+          <p id="header-date" class="text-[11px] text-emerald-200/70 font-medium">Загрузка даты...</p>
+        </div>
+      </div>
+
+      <button id="btn-quick-water" class="px-3 py-1.5 rounded-full bg-emerald-400/10 border border-mint/20 text-mint text-xs font-semibold flex items-center gap-1.5 active:scale-95 transition">
+        <span>+💧</span>
+        <span id="header-water-badge">0/8</span>
+      </button>
+    </header>
+
+    <!-- =====================================================
+         ВКЛАДКА 1: ГЛАВНАЯ
+    ====================================================== -->
+    <main id="tab-home" class="tab-panel active space-y-4">
+      <!-- Статус-блок -->
+      <div class="glass-card rounded-3xl p-4 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-amber-400/10 border border-amber-300/25 flex items-center justify-center text-amber-300 shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path stroke-linecap="round" d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <p id="home-greeting" class="text-sm font-semibold text-white truncate">Привет! Продуктивного дня</p>
+            <p id="home-goal-preview" class="text-xs text-emerald-200/70 truncate">Цель дня не задана — добавь в «Дневнике»</p>
+          </div>
+        </div>
+        <button onclick="switchTab('diary')" class="px-3 py-1.5 rounded-xl bg-amber-400/10 border border-amber-300/30 text-amber-200 text-xs font-semibold shrink-0 active:scale-95 transition">
+          Цель
+        </button>
+      </div>
+
+      <!-- Главная карточка с круговым прогрессом -->
+      <section class="glass-card rounded-[28px] p-5 space-y-5 relative overflow-hidden">
+        <div class="flex items-center gap-5">
+          <!-- Круговой SVG прогресс-бар -->
+          <div class="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <svg class="w-28 h-28 -rotate-90" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(167,243,208,0.12)" stroke-width="10" />
+              <circle id="progress-ring" cx="60" cy="60" r="50" fill="none" stroke="#34d399" stroke-width="10" stroke-linecap="round"
+                stroke-dasharray="314.16" stroke-dashoffset="314.16" style="transition: stroke-dashoffset 0.5s ease;" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="home-progress-pct" class="text-2xl font-extrabold text-white leading-none">0%</span>
+              <span class="text-[11px] text-emerald-200/70 mt-1">прогресс</span>
+            </div>
+          </div>
+
+          <div class="min-w-0 flex-1 space-y-2">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-400/15 border border-emeraldAcc/30 text-emeraldAcc text-[11px] font-semibold">
+              <span class="w-1.5 h-1.5 rounded-full bg-emeraldAcc pulse-dot"></span>
+              <span>День активен</span>
+            </div>
+            <h2 class="text-xl font-bold text-white leading-snug">Ритм дня</h2>
+            <p id="home-tasks-summary" class="text-xs text-emerald-200/75">Задач: 0/0 • Вода: 0/8</p>
+          </div>
+        </div>
+
+        <!-- Мини-счётчики -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="sub-card rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-emerald-200/60 font-semibold">Вода</p>
+            <p id="stat-water" class="text-lg font-extrabold text-white mt-0.5">0/8</p>
+          </div>
+          <div class="sub-card rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-emerald-200/60 font-semibold">Траты</p>
+            <p id="stat-expenses" class="text-lg font-extrabold text-white mt-0.5">0 ₽</p>
+          </div>
+          <div class="sub-card rounded-2xl p-3">
+            <p class="text-[10px] uppercase tracking-wider text-emerald-200/60 font-semibold">Таймеры</p>
+            <p id="stat-timers" class="text-lg font-extrabold text-white mt-0.5">0</p>
+          </div>
+        </div>
+
+        <!-- Кнопка Фокус 25 минут -->
+        <div class="space-y-2">
+          <button id="btn-focus-toggle" class="btn-mint w-full py-3.5 rounded-2xl font-bold text-sm flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <circle cx="12" cy="13" r="8"></circle>
+              <path stroke-linecap="round" d="M12 9v4l2.5 2.5M9 2h6"></path>
+            </svg>
+            <span id="focus-btn-label">Фокус 25 минут</span>
+          </button>
+          <div id="focus-status-bar" class="hidden flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-400/10 border border-mint/20 text-xs">
+            <span class="text-mint font-medium">Идёт фокус-сессия</span>
+            <div class="flex items-center gap-2">
+              <span id="focus-countdown" class="font-mono font-bold text-white text-sm">25:00</span>
+              <button id="btn-focus-reset" class="text-emerald-200/70 hover:text-white underline text-[11px]">Сброс</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Быстрый доступ -->
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="switchTab('games')" class="glass-card rounded-2xl p-4 text-left active:scale-[0.98] transition">
+          <div class="text-2xl mb-1">🎲</div>
+          <p class="text-sm font-bold text-white">Рулетка игр</p>
+          <p class="text-[11px] text-emerald-200/65 mt-0.5">Выбери 1 из 3 по вайбу</p>
+        </button>
+        <button onclick="switchTab('movies')" class="glass-card rounded-2xl p-4 text-left active:scale-[0.98] transition">
+          <div class="text-2xl mb-1">🎬</div>
+          <p class="text-sm font-bold text-white">Кино на вечер</p>
+          <p class="text-[11px] text-emerald-200/65 mt-0.5">С фильтрами и историей</p>
+        </button>
+      </div>
+    </main>
+
+    <!-- =====================================================
+         ВКЛАДКА 2: ДНЕВНИК
+    ====================================================== -->
+    <main id="tab-diary" class="tab-panel space-y-4">
+      <!-- Цель дня -->
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2">🎯 Главная цель дня</h2>
+          <button id="btn-save-goal" class="text-xs font-semibold text-emeraldAcc hover:text-mint">Сохранить</button>
+        </div>
+        <input id="input-daily-goal" type="text" placeholder="Например: закрыть задачи и прогуляться"
+          class="w-full px-3.5 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+      </section>
+
+      <!-- Чек-лист задач -->
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">✅ Задачи на сегодня</h2>
+          <span id="diary-todo-count" class="text-xs text-emerald-200/70">0/0</span>
+        </div>
+        <form id="form-todo" class="flex gap-2">
+          <input id="input-todo" type="text" placeholder="Новая задача..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl btn-mint font-bold text-sm">+</button>
+        </form>
+        <div id="todo-list" class="space-y-2"></div>
+      </section>
+
+      <!-- Траты за день -->
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">💸 Траты за день</h2>
+          <span id="diary-expense-total" class="text-xs font-bold text-mint">0 ₽</span>
+        </div>
+        <form id="form-expense" class="grid grid-cols-12 gap-2">
+          <input id="input-exp-amount" type="number" min="1" step="any" placeholder="Сумма"
+            class="col-span-4 px-3 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+          <input id="input-exp-cat" type="text" placeholder="Категория (кофе...)"
+            class="col-span-6 px-3 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+          <button type="submit" class="col-span-2 rounded-xl btn-mint font-bold text-sm">+</button>
+        </form>
+        <div id="expense-list" class="space-y-1.5 max-h-36 overflow-y-auto no-scrollbar"></div>
+      </section>
+
+      <!-- Быстрые заметки -->
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white">📝 Быстрые заметки</h2>
+        <form id="form-note" class="flex gap-2">
+          <input id="input-note" type="text" placeholder="Записать мысль..."
+            class="flex-1 px-3.5 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-emerald-400/15 border border-mint/25 text-mint font-bold text-sm">OK</button>
+        </form>
+        <div id="note-list" class="space-y-1.5"></div>
+      </section>
+
+      <!-- Вечерний чек-ин -->
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">🌙 Вечерний чек-ин</h2>
+          <span id="checkin-score-badge" class="text-xs font-bold text-emeraldAcc">—/10</span>
+        </div>
+        <div class="space-y-2">
+          <div class="flex items-center gap-3">
+            <span class="text-xs text-emerald-200/70">Оценка:</span>
+            <input id="input-checkin-score" type="range" min="1" max="10" value="7" class="flex-1 accent-emerald-400" />
+            <span id="checkin-slider-val" class="text-sm font-bold text-white w-6 text-right">7</span>
+          </div>
+          <input id="input-checkin-note" type="text" placeholder="Главный вывод дня..."
+            class="w-full px-3.5 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+          <button id="btn-save-checkin" class="w-full py-2.5 rounded-xl bg-emerald-400/15 border border-mint/25 text-mint text-xs font-bold active:scale-[0.99] transition">
+            Сохранить итог дня
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================
+         ВКЛАДКА 3: ТАЙМЕРЫ
+    ====================================================== -->
+    <main id="tab-timers" class="tab-panel space-y-4">
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-white">⏱ Новое напоминание</h2>
+
+        <!-- Быстрые пресеты -->
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="addPresetTimer(5)" class="py-2 rounded-xl sub-card text-xs font-bold text-mint hover:bg-emerald-400/10 active:scale-95 transition">5м</button>
+          <button onclick="addPresetTimer(15)" class="py-2 rounded-xl sub-card text-xs font-bold text-mint hover:bg-emerald-400/10 active:scale-95 transition">15м</button>
+          <button onclick="addPresetTimer(45)" class="py-2 rounded-xl sub-card text-xs font-bold text-mint hover:bg-emerald-400/10 active:scale-95 transition">45м</button>
+          <button onclick="addPresetTimer(120)" class="py-2 rounded-xl sub-card text-xs font-bold text-mint hover:bg-emerald-400/10 active:scale-95 transition">2ч</button>
+        </div>
+
+        <form id="form-timer" class="space-y-2.5">
+          <input id="input-timer-text" type="text" placeholder="Что напомнить? (напр. проверить духовку)"
+            class="w-full px-3.5 py-2.5 rounded-xl sub-card text-sm text-white placeholder-emerald-200/40 focus:outline-none focus:border-emeraldAcc/60" />
+
+          <div class="grid grid-cols-2 gap-2">
+            <select id="select-timer-mode" class="px-3 py-2.5 rounded-xl sub-card text-xs text-white focus:outline-none">
+              <option value="minutes">Через N минут</option>
+              <option value="time">В точное время</option>
+            </select>
+            <input id="input-timer-minutes" type="number" min="1" value="10" placeholder="Минут"
+              class="px-3 py-2.5 rounded-xl sub-card text-sm text-white focus:outline-none focus:border-emeraldAcc/60" />
+            <input id="input-timer-time" type="time"
+              class="hidden px-3 py-2.5 rounded-xl sub-card text-sm text-white focus:outline-none focus:border-emeraldAcc/60" />
+          </div>
+
+          <button type="submit" class="btn-mint w-full py-3 rounded-2xl font-bold text-sm">
+            Запустить напоминание
+          </button>
+        </form>
+      </section>
+
+      <section class="glass-card rounded-3xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-white">📋 Активные таймеры</h2>
+          <span id="timers-count-badge" class="text-xs text-emerald-200/70">0 шт.</span>
+        </div>
+        <div id="timers-list" class="space-y-2.5"></div>
+      </section>
+    </main>
+
+    <!-- =====================================================
+         ВКЛАДКА 4: ИГРЫ
+    ====================================================== -->
+    <main id="tab-games" class="tab-panel space-y-4">
+      <section class="glass-card rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-white">🎲 Рулетка игр</h2>
+            <p class="text-[11px] text-emerald-200/65">3 случайные неповторяющиеся игры</p>
+          </div>
+          <span id="game-cooldown-pill" class="hidden px-2.5 py-1 rounded-full bg-amber-400/15 border border-amber-300/30 text-amber-200 text-[11px] font-mono font-bold">10:00</span>
+        </div>
+
+        <!-- Фильтры настроения -->
+        <div id="game-filters" class="flex flex-wrap gap-1.5">
+          <button data-vibe="all" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-400/20 border border-mint/30 text-mint">Все</button>
+          <button data-vibe="sweat" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🔥 Потно</button>
+          <button data-vibe="chill" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🌿 Чилл</button>
+          <button data-vibe="party" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">👥 Кооп</button>
+          <button data-vibe="story" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">📖 Сюжет</button>
+          <button data-vibe="survival" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🏕 Выживание</button>
+          <button data-vibe="strategy" class="vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">♟ Стратегии</button>
+        </div>
+
+        <!-- Окно рулетки -->
+        <div id="game-roulette-box" class="space-y-2 min-h-[146px] flex flex-col justify-center">
+          <div class="sub-card rounded-2xl p-4 text-center text-emerald-200/70 text-sm">
+            Нажми «Крутить барабан», чтобы получить 3 варианта на вечер.
+          </div>
+        </div>
+
+        <div class="flex gap-2">
+          <button id="btn-spin-games" class="btn-mint flex-1 py-3 rounded-2xl font-bold text-sm">
+            🎰 Крутить барабан
+          </button>
+          <button id="btn-reset-cooldown" title="Сбросить кулдаун для теста"
+            class="px-3.5 py-3 rounded-2xl sub-card text-emerald-200/75 text-xs font-semibold hover:text-white active:scale-95 transition">
+            Сброс КД
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================
+         ВКЛАДКА 5: КИНО
+    ====================================================== -->
+    <main id="tab-movies" class="tab-panel space-y-4">
+      <section class="glass-card rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-bold text-white">🎬 Кино на вечер</h2>
+            <p id="movies-seen-count" class="text-[11px] text-emerald-200/65">Просмотрено: 0</p>
+          </div>
+          <button id="btn-reset-seen-movies" class="text-[11px] text-emerald-200/60 underline hover:text-mint">Сбросить</button>
+        </div>
+
+        <!-- Фильтры кино -->
+        <div id="movie-filters" class="flex flex-wrap gap-1.5">
+          <button data-mood="all" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-400/20 border border-mint/30 text-mint">Все</button>
+          <button data-mood="scifi" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🚀 Сай-фай</button>
+          <button data-mood="crime" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🕵️ Криминал</button>
+          <button data-mood="action" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">💥 Экшен</button>
+          <button data-mood="chill" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🛋 Чилл</button>
+          <button data-mood="drama" class="mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80">🎭 Драма</button>
+        </div>
+
+        <!-- Карточка фильма -->
+        <div id="movie-card" class="sub-card rounded-2xl p-5 space-y-2.5">
+          <span id="movie-type" class="inline-flex px-2.5 py-0.5 rounded-full bg-emerald-400/15 text-emeraldAcc text-[11px] font-semibold">Фильм</span>
+          <h3 id="movie-title" class="text-xl font-extrabold text-white leading-snug">Загрузка...</h3>
+          <p id="movie-note" class="text-xs text-emerald-200/75 leading-relaxed"></p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-next-movie" class="btn-mint py-3 rounded-2xl font-bold text-sm">
+            🔄 Ещё вариант
+          </button>
+          <button id="btn-seen-movie" class="py-3 rounded-2xl bg-emerald-400/10 border border-mint/25 text-mint font-bold text-sm active:scale-[0.98] transition">
+            ✅ Уже смотрел
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- =====================================================
+         ФИКСИРОВАННАЯ НИЖНЯЯ НАВИГАЦИЯ (5 ВКЛАДОК)
+    ====================================================== -->
+    <nav class="nav-bar fixed bottom-3 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[416px] rounded-[26px] p-1.5 grid grid-cols-5 gap-1 z-40">
+      <button data-tab="home" class="nav-item active flex flex-col items-center justify-center py-2 rounded-[20px] text-emerald-200/65 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-1">Главная</span>
+      </button>
+
+      <button data-tab="diary" class="nav-item flex flex-col items-center justify-center py-2 rounded-[20px] text-emerald-200/65 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a2 2 0 0 1 2-2h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a2 2 0 0 1-2-2V5z" />
+          <path stroke-linecap="round" d="M8 8h8M8 12h8M8 16h5" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-1">Дневник</span>
+      </button>
+
+      <button data-tab="timers" class="nav-item flex flex-col items-center justify-center py-2 rounded-[20px] text-emerald-200/65 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="13" r="8" />
+          <path stroke-linecap="round" d="M12 9v4l2.5 2M9 2h6" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-1">Таймеры</span>
+      </button>
+
+      <button data-tab="games" class="nav-item flex flex-col items-center justify-center py-2 rounded-[20px] text-emerald-200/65 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="4" y="4" width="16" height="16" rx="4" />
+          <circle cx="9" cy="9" r="1" fill="currentColor" />
+          <circle cx="15" cy="15" r="1" fill="currentColor" />
+          <circle cx="12" cy="12" r="1" fill="currentColor" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-1">Игры</span>
+      </button>
+
+      <button data-tab="movies" class="nav-item flex flex-col items-center justify-center py-2 rounded-[20px] text-emerald-200/65 transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="5" width="18" height="14" rx="2" />
+          <path stroke-linecap="round" d="M7 5v14M17 5v14M3 10h4M17 10h4M3 14h4M17 14h4" />
+        </svg>
+        <span class="text-[10px] font-semibold mt-1">Кино</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Всплывающий Toast -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-emerald-950/95 border border-mint/30 text-mint text-xs font-semibold shadow-2xl opacity-0 pointer-events-none transition-all duration-200">
+    Уведомление
+  </div>
+
+  <!-- Модальное окно срабатывания таймера -->
+  <div id="timer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="glass-card rounded-3xl p-6 w-full max-w-xs text-center space-y-4">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-400/20 border border-mint/30 flex items-center justify-center text-3xl">🔔</div>
+      <div>
+        <h3 class="text-lg font-extrabold text-white">Напоминание!</h3>
+        <p id="timer-modal-text" class="text-sm text-emerald-100/90 mt-1">Время вышло</p>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btn-modal-snooze" class="py-2.5 rounded-xl sub-card text-mint text-xs font-bold">+10 мин</button>
+        <button id="btn-modal-ok" class="btn-mint py-2.5 rounded-xl text-xs font-bold">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =================================================================
+    // TELEGRAM WEBAPP ИНИЦИАЛИЗАЦИЯ (с безопасным fallback для браузера)
+    // =================================================================
+    try {
+      const tg = window.Telegram?.WebApp;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+      }
+    } catch (e) {
+      console.warn('Telegram WebApp SDK не доступен:', e);
+    }
+
+    // =================================================================
+    // БАЗА ИГР (25+) И КИНО
+    // =================================================================
+    const GAMES_LIST = [
+      { title: 'Counter-Strike 2', genre: 'Шутер', vibe: ['sweat', 'party'] },
+      { title: 'VALORANT', genre: 'Шутер', vibe: ['sweat', 'party'] },
+      { title: 'Apex Legends', genre: 'Шутер', vibe: ['sweat', 'party'] },
+      { title: 'Escape from Tarkov', genre: 'Шутер / Выживание', vibe: ['sweat', 'survival'] },
+      { title: 'Titanfall 2', genre: 'Шутер', vibe: ['story'] },
+      { title: 'DOOM Eternal', genre: 'Шутер', vibe: ['sweat'] },
+      { title: 'Rust', genre: 'Выживание', vibe: ['survival', 'sweat', 'party'] },
+      { title: 'DayZ', genre: 'Выживание', vibe: ['survival', 'chill'] },
+      { title: 'Subnautica', genre: 'Выживание', vibe: ['survival', 'story', 'chill'] },
+      { title: 'The Forest', genre: 'Выживание / Хоррор', vibe: ['survival', 'party'] },
+      { title: 'Project Zomboid', genre: 'Выживание', vibe: ['survival', 'chill'] },
+      { title: 'Valheim', genre: 'Выживание', vibe: ['survival', 'party', 'chill'] },
+      { title: 'The Witcher 3: Wild Hunt', genre: 'RPG', vibe: ['story', 'chill'] },
+      { title: 'Cyberpunk 2077', genre: 'RPG', vibe: ['story'] },
+      { title: "Baldur's Gate 3", genre: 'RPG', vibe: ['story', 'party'] },
+      { title: 'Elden Ring', genre: 'Action RPG', vibe: ['sweat', 'story'] },
+      { title: 'Path of Exile 2', genre: 'Action RPG', vibe: ['sweat'] },
+      { title: 'Kingdom Come: Deliverance II', genre: 'RPG', vibe: ['story', 'chill'] },
+      { title: "Sid Meier's Civilization VI", genre: 'Стратегия', vibe: ['strategy', 'chill'] },
+      { title: 'Hearts of Iron IV', genre: 'Глобальная стратегия', vibe: ['strategy', 'sweat'] },
+      { title: 'Crusader Kings III', genre: 'Стратегия / RPG', vibe: ['strategy', 'story'] },
+      { title: 'RimWorld', genre: 'Стратегия / Симулятор', vibe: ['strategy', 'survival', 'chill'] },
+      { title: 'Factorio', genre: 'Автоматизация', vibe: ['strategy', 'chill'] },
+      { title: 'Helldivers 2', genre: 'Кооператив', vibe: ['party'] },
+      { title: 'Deep Rock Galactic', genre: 'Кооператив', vibe: ['party', 'chill'] },
+      { title: 'Lethal Company', genre: 'Кооп / Хоррор', vibe: ['party'] },
+      { title: 'It Takes Two', genre: 'Кооператив', vibe: ['party', 'story'] },
+      { title: 'Hades II', genre: 'Roguelike', vibe: ['sweat'] },
+      { title: 'Stardew Valley', genre: 'Инди / Релакс', vibe: ['chill', 'party'] },
+      { title: 'Outer Wilds', genre: 'Исследование', vibe: ['story', 'chill'] },
+    ];
+
+    const MOVIES_LIST = [
+      { id: 'br2049', title: 'Бегущий по лезвию 2049', type: 'Фильм', mood: 'scifi', note: 'Неон, меланхолия и отличный саунд для долгого вечера.' },
+      { id: 'dune2', title: 'Дюна: Часть вторая', type: 'Фильм', mood: 'scifi', note: 'Максимальный масштаб, лучше смотреть со звуком погромче.' },
+      { id: 'furyroad', title: 'Безумный Макс: Дорога ярости', type: 'Фильм', mood: 'action', note: 'Чистый адреналин без единого скучного кадра.' },
+      { id: 'gentlemen', title: 'Джентльмены', type: 'Фильм', mood: 'crime', note: 'Бодрые диалоги, стиль и британский криминал.' },
+      { id: 'shutter', title: 'Остров проклятых', type: 'Фильм', mood: 'crime', note: 'Атмосфера паранойи и мощный твист в финале.' },
+      { id: 'inception', title: 'Начало', type: 'Фильм', mood: 'scifi', note: 'Многоуровневый сюжет — лучше не отвлекаться на телефон.' },
+      { id: 'snatch', title: 'Большой куш', type: 'Фильм', mood: 'chill', note: 'Нестареющая классика под вкусный ужин.' },
+      { id: 'superbad', title: 'SuperПерцы', type: 'Фильм', mood: 'chill', note: 'Лёгкая комедия, чтобы полностью выгрузить голову.' },
+      { id: 'fallout', title: 'Fallout', type: 'Сериал', mood: 'scifi', note: 'Ретрофутуризм, пустошь и фирменный чёрный юмор.' },
+      { id: 'severance', title: 'Разделение (Severance)', type: 'Сериал', mood: 'crime', note: 'Стильный и напряжённый триллер про корпоративный офис.' },
+      { id: 'bear', title: 'Медведь (The Bear)', type: 'Сериал', mood: 'drama', note: 'Динамичная драма про кухню, характер и выгорание.' },
+      { id: 'chernobyl', title: 'Чернобыль', type: 'Мини-сериал', mood: 'drama', note: 'Тяжёлый, но невероятно сильный сериал на пару вечеров.' },
+      { id: 'edgerunners', title: 'Киберпанк: Бегущие по краю', type: 'Аниме-сериал', mood: 'action', note: 'Короткий, яркий и эмоциональный экшен.' },
+    ];
+
+    // =================================================================
+    // СОСТОЯНИЕ И localStorage
+    // =================================================================
+    const STORAGE_KEY = 'smov_planner_state_v1';
+    const COOLDOWN_MS = 10 * 60 * 1000;
+    const FOCUS_DEFAULT_SEC = 25 * 60;
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function loadState() {
+      const fallback = {
+        date: todayKey(),
+        goal: '',
+        water: 0,
+        todos: [],
+        notes: [],
+        expenses: [],
+        checkin: { score: 7, note: '' },
+        timers: [],
+        seenMovies: [],
+        gameCooldownUntil: 0,
+      };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return fallback;
+        const parsed = JSON.parse(raw);
+        if (parsed.date !== todayKey()) {
+          // Сброс ежедневных счётчиков при смене даты
+          parsed.date = todayKey();
+          parsed.water = 0;
+          parsed.expenses = [];
+          parsed.todos = (parsed.todos || []).filter(t => !t.done);
+          parsed.checkin = { score: 7, note: '' };
+        }
+        return { ...fallback, ...parsed };
+      } catch {
+        return fallback;
+      }
+    }
+
+    let state = loadState();
+    let activeGameVibe = 'all';
+    let activeMovieMood = 'all';
+    let currentMovie = null;
+    let lastModalTimerText = '';
+    let isSpinning = false;
+
+    // Состояние фокус-таймера (25 мин)
+    let focusRunning = false;
+    let focusRemaining = FOCUS_DEFAULT_SEC;
+    let focusInterval = null;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn('Не удалось сохранить localStorage:', e);
+      }
+    }
+
+    function showToast(text) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // =================================================================
+    // НАВИГАЦИЯ ПО ВКЛАДКАМ
+    // =================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // =================================================================
+    // РЕНДЕР: ШАПКА И ГЛАВНАЯ
+    // =================================================================
+    function renderDateAndGreeting() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
+      document.getElementById('header-date').textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+
+      const h = now.getHours();
+      let greet = 'Доброй ночи!';
+      if (h >= 5 && h < 12) greet = 'Доброе утро!';
+      else if (h >= 12 && h < 18) greet = 'Добрый день!';
+      else if (h >= 18 && h < 23) greet = 'Добрый вечер!';
+
+      const tgUser = window.Telegram?.WebApp?.initDataUnsafe?.user?.first_name;
+      document.getElementById('home-greeting').textContent = tgUser ? `${greet}, ${tgUser}` : `${greet} Продуктивного дня`;
+    }
+
+    function renderHome() {
+      const totalTodos = state.todos.length;
+      const doneTodos = state.todos.filter(t => t.done).length;
+      const waterRatio = Math.min(state.water / 8, 1);
+      const todoRatio = totalTodos > 0 ? doneTodos / totalTodos : 0;
+      const pct = Math.round(((totalTodos > 0 ? (todoRatio * 0.65 + waterRatio * 0.35) : waterRatio)) * 100);
+
+      const circumference = 314.16;
+      const offset = circumference - (pct / 100) * circumference;
+      document.getElementById('progress-ring').style.strokeDashoffset = offset;
+      document.getElementById('home-progress-pct').textContent = `${pct}%`;
+
+      document.getElementById('home-tasks-summary').textContent = `Задач: ${doneTodos}/${totalTodos} • Вода: ${state.water}/8`;
+      document.getElementById('stat-water').textContent = `${state.water}/8`;
+      document.getElementById('header-water-badge').textContent = `${state.water}/8`;
+
+      const expTotal = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      document.getElementById('stat-expenses').textContent = `${Math.round(expTotal)} ₽`;
+      document.getElementById('stat-timers').textContent = `${state.timers.length}`;
+
+      document.getElementById('home-goal-preview').textContent = state.goal
+        ? `🎯 ${state.goal}`
+        : 'Цель дня не задана — добавь в «Дневнике»';
+    }
+
+    document.getElementById('btn-quick-water').addEventListener('click', () => {
+      state.water = Math.min(state.water + 1, 20);
+      saveState();
+      renderHome();
+      showToast(`💧 Стакан воды! Сегодня: ${state.water}/8`);
+    });
+
+    // Фокус 25 минут
+    function updateFocusUI() {
+      const m = String(Math.floor(focusRemaining / 60)).padStart(2, '0');
+      const s = String(focusRemaining % 60).padStart(2, '0');
+      document.getElementById('focus-countdown').textContent = `${m}:${s}`;
+      const bar = document.getElementById('focus-status-bar');
+      const label = document.getElementById('focus-btn-label');
+
+      if (focusRunning) {
+        bar.classList.remove('hidden');
+        label.textContent = `Пауза (${m}:${s})`;
+      } else if (focusRemaining < FOCUS_DEFAULT_SEC) {
+        bar.classList.remove('hidden');
+        label.textContent = `Продолжить (${m}:${s})`;
+      } else {
+        bar.classList.add('hidden');
+        label.textContent = 'Фокус 25 минут';
+      }
+    }
+
+    document.getElementById('btn-focus-toggle').addEventListener('click', () => {
+      if (focusRunning) {
+        focusRunning = false;
+        clearInterval(focusInterval);
+        focusInterval = null;
+      } else {
+        focusRunning = true;
+        focusInterval = setInterval(() => {
+          focusRemaining--;
+          if (focusRemaining <= 0) {
+            clearInterval(focusInterval);
+            focusInterval = null;
+            focusRunning = false;
+            focusRemaining = FOCUS_DEFAULT_SEC;
+            openTimerModal('Фокус-сессия 25 минут завершена! Сделай перерыв 5 мин.');
+          }
+          updateFocusUI();
+        }, 1000);
+      }
+      updateFocusUI();
+    });
+
+    document.getElementById('btn-focus-reset').addEventListener('click', () => {
+      focusRunning = false;
+      clearInterval(focusInterval);
+      focusInterval = null;
+      focusRemaining = FOCUS_DEFAULT_SEC;
+      updateFocusUI();
+      showToast('Фокус-таймер сброшен');
+    });
+
+    // =================================================================
+    // РЕНДЕР И ЛОГИКА: ДНЕВНИК
+    // =================================================================
+    function renderDiary() {
+      document.getElementById('input-daily-goal').value = state.goal || '';
+
+      const doneCount = state.todos.filter(t => t.done).length;
+      document.getElementById('diary-todo-count').textContent = `${doneCount}/${state.todos.length}`;
+
+      const todoList = document.getElementById('todo-list');
+      todoList.innerHTML = '';
+      if (!state.todos.length) {
+        todoList.innerHTML = '<p class="text-xs text-emerald-200/45 py-2 text-center">Список задач пока пуст</p>';
+      } else {
+        state.todos.forEach(t => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl sub-card';
+          row.innerHTML = `
+            <button class="flex items-center gap-2.5 flex-1 text-left min-w-0" onclick="toggleTodo('${t.id}')">
+              <span class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${t.done ? 'bg-emeraldAcc border-emeraldAcc text-bgDeep font-bold' : 'border-mint/30'}">
+                ${t.done ? '✓' : ''}
+              </span>
+              <span class="text-sm truncate ${t.done ? 'line-through text-emerald-200/45' : 'text-white'}">${escapeHtml(t.text)}</span>
+            </button>
+            <button onclick="deleteTodo('${t.id}')" class="text-emerald-200/45 hover:text-rose-300 text-xs px-1.5">✕</button>
+          `;
+          todoList.appendChild(row);
+        });
+      }
+
+      const expTotal = state.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      document.getElementById('diary-expense-total').textContent = `${Math.round(expTotal)} ₽`;
+      const expList = document.getElementById('expense-list');
+      expList.innerHTML = '';
+      state.expenses.slice().reverse().forEach(e => {
+        const el = document.createElement('div');
+        el.className = 'flex items-center justify-between text-xs px-3 py-1.5 rounded-lg bg-black/20';
+        el.innerHTML = `<span class="text-emerald-100/85 truncate">${escapeHtml(e.cat)}</span><span class="font-bold text-mint">${Math.round(e.amount)} ₽</span>`;
+        expList.appendChild(el);
+      });
+
+      const noteList = document.getElementById('note-list');
+      noteList.innerHTML = '';
+      state.notes.slice().reverse().forEach(n => {
+        const el = document.createElement('div');
+        el.className = 'flex items-center justify-between gap-2 text-xs px-3 py-2 rounded-xl sub-card';
+        el.innerHTML = `<span class="text-emerald-100/90">${escapeHtml(n.text)}</span><button onclick="deleteNote('${n.id}')" class="text-emerald-200/40 hover:text-rose-300">✕</button>`;
+        noteList.appendChild(el);
+      });
+
+      const score = state.checkin?.score ?? 7;
+      document.getElementById('input-checkin-score').value = score;
+      document.getElementById('checkin-slider-val').textContent = score;
+      document.getElementById('input-checkin-note').value = state.checkin?.note || '';
+      document.getElementById('checkin-score-badge').textContent = state.checkin?.note ? `${score}/10` : '—/10';
+    }
+
+    document.getElementById('btn-save-goal').addEventListener('click', () => {
+      state.goal = document.getElementById('input-daily-goal').value.trim();
+      saveState();
+      renderHome();
+      showToast('🎯 Цель дня сохранена');
+    });
+
+    document.getElementById('form-todo').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('input-todo');
+      const val = input.value.trim();
+      if (!val) return;
+      state.todos.push({ id: uid(), text: val, done: false });
+      input.value = '';
+      saveState();
+      renderDiary();
+      renderHome();
+    });
+
+    function toggleTodo(id) {
+      const item = state.todos.find(t => t.id === id);
+      if (item) item.done = !item.done;
+      saveState();
+      renderDiary();
+      renderHome();
+    }
+
+    function deleteTodo(id) {
+      state.todos = state.todos.filter(t => t.id !== id);
+      saveState();
+      renderDiary();
+      renderHome();
+    }
+
+    document.getElementById('form-expense').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amtEl = document.getElementById('input-exp-amount');
+      const catEl = document.getElementById('input-exp-cat');
+      const amount = parseFloat(amtEl.value);
+      if (!amount || amount <= 0) return;
+      state.expenses.push({ id: uid(), amount, cat: catEl.value.trim() || 'Прочее' });
+      amtEl.value = '';
+      catEl.value = '';
+      saveState();
+      renderDiary();
+      renderHome();
+      showToast(`💸 Записано: ${Math.round(amount)} ₽`);
+    });
+
+    document.getElementById('form-note').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = document.getElementById('input-note');
+      const val = input.value.trim();
+      if (!val) return;
+      state.notes.push({ id: uid(), text: val });
+      input.value = '';
+      saveState();
+      renderDiary();
+      showToast('📝 Заметка добавлена');
+    });
+
+    function deleteNote(id) {
+      state.notes = state.notes.filter(n => n.id !== id);
+      saveState();
+      renderDiary();
+    }
+
+    document.getElementById('input-checkin-score').addEventListener('input', (e) => {
+      document.getElementById('checkin-slider-val').textContent = e.target.value;
+    });
+
+    document.getElementById('btn-save-checkin').addEventListener('click', () => {
+      const score = Number(document.getElementById('input-checkin-score').value);
+      const note = document.getElementById('input-checkin-note').value.trim() || 'День завершён';
+      state.checkin = { score, note };
+      saveState();
+      renderDiary();
+      showToast(`🌙 Чек-ин сохранён (${score}/10)`);
+    });
+
+    // =================================================================
+    // ТАЙМЕРЫ И УВЕДОМЛЕНИЯ
+    // =================================================================
+    document.getElementById('select-timer-mode').addEventListener('change', (e) => {
+      const isTime = e.target.value === 'time';
+      document.getElementById('input-timer-minutes').classList.toggle('hidden', isTime);
+      document.getElementById('input-timer-time').classList.toggle('hidden', !isTime);
+    });
+
+    function addPresetTimer(mins) {
+      const text = `Таймер на ${mins >= 60 ? `${mins / 60} ч.` : `${mins} мин.`}`;
+      state.timers.push({ id: uid(), text, targetAt: Date.now() + mins * 60000 });
+      saveState();
+      renderTimers();
+      renderHome();
+      showToast(`⏱ Запущен: ${text}`);
+    }
+
+    document.getElementById('form-timer').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const textEl = document.getElementById('input-timer-text');
+      const text = textEl.value.trim() || 'Напоминание';
+      const mode = document.getElementById('select-timer-mode').value;
+      let targetAt = Date.now() + 10 * 60000;
+
+      if (mode === 'minutes') {
+        const mins = parseInt(document.getElementById('input-timer-minutes').value, 10) || 10;
+        targetAt = Date.now() + Math.max(1, mins) * 60000;
+      } else {
+        const tVal = document.getElementById('input-timer-time').value;
+        if (tVal) {
+          const [hh, mm] = tVal.split(':').map(Number);
+          const d = new Date();
+          d.setHours(hh, mm, 0, 0);
+          if (d.getTime() <= Date.now()) d.setDate(d.getDate() + 1);
+          targetAt = d.getTime();
+        }
+      }
+
+      state.timers.push({ id: uid(), text, targetAt });
+      textEl.value = '';
+      saveState();
+      renderTimers();
+      renderHome();
+      showToast('⏱ Напоминание добавлено');
+    });
+
+    function snoozeTimer(id) {
+      const t = state.timers.find(x => x.id === id);
+      if (t) t.targetAt += 10 * 60000;
+      saveState();
+      renderTimers();
+      showToast('⏰ Отложено на +10 мин');
+    }
+
+    function deleteTimer(id) {
+      state.timers = state.timers.filter(x => x.id !== id);
+      saveState();
+      renderTimers();
+      renderHome();
+    }
+
+    function formatRemaining(ms) {
+      const total = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(total / 3600);
+      const m = Math.floor((total % 3600) / 60);
+      const s = total % 60;
+      if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function renderTimers() {
+      const list = document.getElementById('timers-list');
+      document.getElementById('timers-count-badge').textContent = `${state.timers.length} шт.`;
+      list.innerHTML = '';
+
+      if (!state.timers.length) {
+        list.innerHTML = '<p class="text-xs text-emerald-200/45 py-4 text-center">Активных таймеров нет</p>';
+        return;
+      }
+
+      state.timers.sort((a, b) => a.targetAt - b.targetAt).forEach(t => {
+        const rem = t.targetAt - Date.now();
+        const card = document.createElement('div');
+        card.className = 'sub-card rounded-2xl p-3.5 flex items-center justify-between gap-3';
+        card.innerHTML = `
+          <div class="min-w-0">
+            <p class="text-sm font-semibold text-white truncate">${escapeHtml(t.text)}</p>
+            <p class="text-xs font-mono text-emeraldAcc mt-0.5">${formatRemaining(rem)}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="snoozeTimer('${t.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-400/15 text-mint text-[11px] font-bold">+10м</button>
+            <button onclick="deleteTimer('${t.id}')" class="px-2 py-1.5 rounded-lg bg-white/5 text-emerald-200/60 hover:text-rose-300 text-[11px]">✕</button>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function openTimerModal(text) {
+      lastModalTimerText = text;
+      document.getElementById('timer-modal-text').textContent = text;
+      const modal = document.getElementById('timer-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    document.getElementById('btn-modal-ok').addEventListener('click', () => {
+      const modal = document.getElementById('timer-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    document.getElementById('btn-modal-snooze').addEventListener('click', () => {
+      state.timers.push({ id: uid(), text: lastModalTimerText, targetAt: Date.now() + 10 * 60000 });
+      saveState();
+      renderTimers();
+      renderHome();
+      const modal = document.getElementById('timer-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      showToast('⏰ Отложено на 10 минут');
+    });
+
+    // Глобальный тикер раз в секунду
+    setInterval(() => {
+      const now = Date.now();
+      const fired = state.timers.filter(t => t.targetAt <= now);
+      if (fired.length > 0) {
+        state.timers = state.timers.filter(t => t.targetAt > now);
+        saveState();
+        renderHome();
+        openTimerModal(fired[0].text);
+      }
+      if (document.getElementById('tab-timers').classList.contains('active')) {
+        renderTimers();
+      }
+      updateGameCooldownUI();
+    }, 1000);
+
+    // =================================================================
+    // РУЛЕТКА ИГР С АНИМАЦИЕЙ И КУЛДАУНОМ
+    // =================================================================
+    document.querySelectorAll('#game-filters .vibe-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeGameVibe = btn.dataset.vibe;
+        document.querySelectorAll('#game-filters .vibe-btn').forEach(b => {
+          const active = b.dataset.vibe === activeGameVibe;
+          b.className = active
+            ? 'vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-400/20 border border-mint/30 text-mint'
+            : 'vibe-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80';
+        });
+      });
+    });
+
+    function sampleUnique(arr, count) {
+      const copy = [...arr];
+      const result = [];
+      while (copy.length && result.length < count) {
+        const idx = Math.floor(Math.random() * copy.length);
+        result.push(copy.splice(idx, 1)[0]);
+      }
+      return result;
+    }
+
+    function updateGameCooldownUI() {
+      const pill = document.getElementById('game-cooldown-pill');
+      const btn = document.getElementById('btn-spin-games');
+      const rem = (state.gameCooldownUntil || 0) - Date.now();
+      if (rem > 0) {
+        pill.classList.remove('hidden');
+        pill.textContent = formatRemaining(rem);
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+      } else {
+        pill.classList.add('hidden');
+        btn.disabled = false;
+        btn.classList.remove('opacity-50');
+      }
+    }
+
+    function renderGameCards(games, highlight = false) {
+      const box = document.getElementById('game-roulette-box');
+      const medals = ['1️⃣', '2️⃣', '3️⃣'];
+      box.innerHTML = games.map((g, i) => `
+        <div class="sub-card rounded-2xl px-4 py-3 flex items-center justify-between ${highlight ? 'border-emeraldAcc/40 bg-emerald-400/10' : ''}">
+          <div class="flex items-center gap-2.5">
+            <span>${medals[i]}</span>
+            <div>
+              <p class="text-sm font-bold text-white leading-tight">${escapeHtml(g.title)}</p>
+              <p class="text-[11px] text-emerald-200/70">${escapeHtml(g.genre)}</p>
+            </div>
+          </div>
+          <span class="text-xs text-emeraldAcc">${highlight ? '★' : '🎲'}</span>
+        </div>
+      `).join('');
+    }
+
+    document.getElementById('btn-spin-games').addEventListener('click', () => {
+      if (isSpinning) return;
+      if ((state.gameCooldownUntil || 0) > Date.now()) {
+        showToast('⏳ Барабан остывает, подожди немного');
+        return;
+      }
+
+      const pool = activeGameVibe === 'all'
+        ? GAMES_LIST
+        : GAMES_LIST.filter(g => g.vibe.includes(activeGameVibe));
+      const usablePool = pool.length >= 3 ? pool : GAMES_LIST;
+
+      isSpinning = true;
+      let ticks = 0;
+      const spinInterval = setInterval(() => {
+        renderGameCards(sampleUnique(usablePool, 3), false);
+        ticks++;
+        if (ticks >= 7) {
+          clearInterval(spinInterval);
+          renderGameCards(sampleUnique(usablePool, 3), true);
+          state.gameCooldownUntil = Date.now() + COOLDOWN_MS;
+          saveState();
+          isSpinning = false;
+          updateGameCooldownUI();
+          showToast('🎲 Три игры готовы!');
+        }
+      }, 170);
+    });
+
+    document.getElementById('btn-reset-cooldown').addEventListener('click', () => {
+      state.gameCooldownUntil = 0;
+      saveState();
+      updateGameCooldownUI();
+      showToast('🔄 Кулдаун сброшен');
+    });
+
+    // =================================================================
+    // КИНО И СЕРИАЛЫ
+    // =================================================================
+    document.querySelectorAll('#movie-filters .mood-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeMovieMood = btn.dataset.mood;
+        document.querySelectorAll('#movie-filters .mood-btn').forEach(b => {
+          const active = b.dataset.mood === activeMovieMood;
+          b.className = active
+            ? 'mood-btn px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-400/20 border border-mint/30 text-mint'
+            : 'mood-btn px-3 py-1.5 rounded-full text-xs font-semibold sub-card text-emerald-200/80';
+        });
+        pickRandomMovie();
+      });
+    });
+
+    function pickRandomMovie() {
+      const seen = new Set(state.seenMovies || []);
+      document.getElementById('movies-seen-count').textContent = `Просмотрено: ${seen.size}`;
+
+      let pool = activeMovieMood === 'all'
+        ? MOVIES_LIST
+        : MOVIES_LIST.filter(m => m.mood === activeMovieMood);
+      let unseen = pool.filter(m => !seen.has(m.id));
+      if (!unseen.length) unseen = pool.length ? pool : MOVIES_LIST;
+
+      currentMovie = unseen[Math.floor(Math.random() * unseen.length)];
+      document.getElementById('movie-type').textContent = currentMovie.type;
+      document.getElementById('movie-title').textContent = currentMovie.title;
+      document.getElementById('movie-note').textContent = currentMovie.note;
+    }
+
+    document.getElementById('btn-next-movie').addEventListener('click', pickRandomMovie);
+
+    document.getElementById('btn-seen-movie').addEventListener('click', () => {
+      if (!currentMovie) return;
+      if (!state.seenMovies.includes(currentMovie.id)) {
+        state.seenMovies.push(currentMovie.id);
+        saveState();
+      }
+      showToast(`✅ «${currentMovie.title}» убрано из выдачи`);
+      pickRandomMovie();
+    });
+
+    document.getElementById('btn-reset-seen-movies').addEventListener('click', () => {
+      state.seenMovies = [];
+      saveState();
+      pickRandomMovie();
+      showToast('История просмотренных сброшена');
+    });
+
+    // =================================================================
+    // УТИЛИТЫ И СТАРТ
+    // =================================================================
+    function uid() {
+      return Math.random().toString(36).slice(2, 10);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    renderDateAndGreeting();
+    renderHome();
+    renderDiary();
+    renderTimers();
+    updateFocusUI();
+    updateGameCooldownUI();
+    pickRandomMovie();
+  </script>
+</body>
+</html>
